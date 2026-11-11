@@ -107,7 +107,7 @@ void rav::dnssd::BonjourAdvertiser::register_service_callback(
     }
 
     if (error_code != kDNSServiceErr_NoError) {
-        advertiser->on_error(fmt::format("Failed to register service: {}", error_code));
+        advertiser->on_error(fmt::format("Failed to register service: {}", dns_service_error_to_string(error_code)));
         return;
     }
 }

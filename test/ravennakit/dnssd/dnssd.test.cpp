@@ -25,16 +25,47 @@
 #include "ravennakit/core/random.hpp"
 
 #include <catch2/catch_all.hpp>
+#include <fmt/ranges.h>
 
 #include "ravennakit/dnssd/dnssd_config.hpp"
 #include "ravennakit/dnssd/dnssd_advertiser.hpp"
 #include "ravennakit/dnssd/dnssd_browser.hpp"
+#include "ravennakit/dnssd/bonjour/bonjour.hpp"
 
 namespace {
 std::string generate_random_reg_type() {
     auto random_string = rav::Random().generate_random_string(20);
     return fmt::format("_{}._tcp.", random_string);
 }
+
+/**
+ * Collects the errors of an advertiser and browser, so that a failing test tells why, and skips the test when local
+ * network privacy denies access to Bonjour (as on a CI runner where nobody can allow it).
+ */
+struct DnssdErrors {
+    std::vector<std::string> errors;
+
+    void attach(rav::dnssd::Advertiser& advertiser, rav::dnssd::Browser& browser) {
+        advertiser.on_error = [this](const std::string& error) {
+            errors.push_back("Advertiser: " + error);
+        };
+        browser.on_error = [this](const std::string& error) {
+            errors.push_back("Browser: " + error);
+        };
+    }
+
+    [[nodiscard]] std::string to_string() const {
+        return errors.empty() ? "(no errors)" : fmt::format("{}", fmt::join(errors, "; "));
+    }
+
+    void skip_if_policy_denied() const {
+        for (const auto& error : errors) {
+            if (error.find("PolicyDenied") != std::string::npos) {
+                SKIP("Bonjour access denied by local network privacy: " << to_string());
+            }
+        }
+    }
+};
 }  // namespace
 
 TEST_CASE("rav::dnssd") {
@@ -47,6 +78,13 @@ TEST_CASE("rav::dnssd") {
         REQUIRE_FALSE(browser);
 #endif
     }
+
+#if RAV_HAS_APPLE_DNSSD && RAV_APPLE
+    SECTION("Errors of local network privacy are named, which skip_if_policy_denied() looks for") {
+        const std::string error = rav::dnssd::dns_service_error_to_string(kDNSServiceErr_PolicyDenied);
+        REQUIRE(error.find("PolicyDenied") != std::string::npos);
+    }
+#endif
 
     SECTION("Advertise and discover a service") {
 #if !RAV_HAS_DNSSD
@@ -67,6 +105,9 @@ TEST_CASE("rav::dnssd") {
         auto browser = rav::dnssd::Browser::create(io_context);
         REQUIRE(browser);
 
+        DnssdErrors errors;
+        errors.attach(*advertiser, *browser);
+
         browser->on_service_discovered = [&](const auto& desc) {
             discovered_services.push_back(desc);
         };
@@ -83,6 +124,8 @@ TEST_CASE("rav::dnssd") {
 
         io_context.run_for(std::chrono::seconds(10));
 
+        errors.skip_if_policy_denied();
+        INFO("DNS-SD errors: " << errors.to_string());
         REQUIRE(discovered_services.size() == 1);
         REQUIRE(discovered_services.at(0).name == "test");
         REQUIRE(discovered_services.at(0).reg_type == reg_type);
@@ -126,6 +169,10 @@ TEST_CASE("rav::dnssd") {
 
         const auto browser = rav::dnssd::Browser::create(io_context);
         RAV_ASSERT(browser, "Expected a dnssd browser");
+
+        DnssdErrors errors;
+        errors.attach(*advertiser, *browser);
+
         bool updated = false;
         browser->on_service_resolved = [&](const auto& desc) {
             if (desc.txt.empty() && !updated) {
@@ -143,6 +190,8 @@ TEST_CASE("rav::dnssd") {
 
         io_context.run_for(std::chrono::seconds(10));
 
+        errors.skip_if_policy_denied();
+        INFO("DNS-SD errors: " << errors.to_string());
         REQUIRE(updated_service.has_value());
     }
 

@@ -113,6 +113,16 @@ const char* rav::dnssd::dns_service_error_to_string(const DNSServiceErrorType er
         case kDNSServiceErr_DefunctConnection:
             return "kDNSServiceErr_DefunctConnection (connection to daemon returned a SO_ISDEFUNCT error result)";
     #endif
+    #if RAV_APPLE
+        case kDNSServiceErr_PolicyDenied:
+            return "kDNSServiceErr_PolicyDenied (not allowed by local network privacy)";
+        case kDNSServiceErr_NotPermitted:
+            return "kDNSServiceErr_NotPermitted";
+        case kDNSServiceErr_StaleData:
+            return "kDNSServiceErr_StaleData";
+        case kDNSServiceErr_AWDLTimeout:
+            return "kDNSServiceErr_AWDLTimeout";
+    #endif
         default:
             return "Unknown error";
     }
