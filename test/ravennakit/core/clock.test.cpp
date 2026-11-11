@@ -41,4 +41,20 @@ TEST_CASE("rav::clock") {
             }
         }
     }
+
+    SECTION("ticks_to_ns()") {
+        REQUIRE(rav::clock::ticks_to_ns(0, 10'000'000) == 0);
+        REQUIRE(rav::clock::ticks_to_ns(1, 10'000'000) == 100);
+        REQUIRE(rav::clock::ticks_to_ns(10'000'000, 10'000'000) == 1'000'000'000);
+        REQUIRE(rav::clock::ticks_to_ns(1, 24'000'000) == 41);  // Truncated, like the plain division
+        REQUIRE(rav::clock::ticks_to_ns(3, 24'000'000) == 125);
+
+        // A 10 MHz counter just past 2^63 / 1e9 ticks (922.34 s), where ticks * 1e9 overflowed int64 (issue #4)
+        REQUIRE(rav::clock::ticks_to_ns(9'223'372'037, 10'000'000) == 922'337'203'700);
+
+        // A 10 MHz and 24 MHz counter after a year
+        constexpr uint64_t k_year_s = 365ull * 24 * 3600;
+        REQUIRE(rav::clock::ticks_to_ns(k_year_s * 10'000'000 + 7, 10'000'000) == k_year_s * 1'000'000'000 + 700);
+        REQUIRE(rav::clock::ticks_to_ns(k_year_s * 24'000'000 + 3, 24'000'000) == k_year_s * 1'000'000'000 + 125);
+    }
 }

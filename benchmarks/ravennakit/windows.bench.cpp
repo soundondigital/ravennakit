@@ -22,6 +22,7 @@
  *
  */
 
+#include "ravennakit/core/clock.hpp"
 #include "ravennakit/core/platform/windows/query_performance_counter.hpp"
 
 #include <catch2/catch_all.hpp>
@@ -41,8 +42,8 @@ TEST_CASE("Benchmarking Windows system calls") {
         ankerl::nanobench::doNotOptimizeAway(rav::query_performance_counter());
     });
 
-    b.run("query_performance_counter_ns()", [&] {
-        ankerl::nanobench::doNotOptimizeAway(rav::query_performance_counter_ns());
+    b.run("clock::now_monotonic_high_resolution_ns()", [&] {
+        ankerl::nanobench::doNotOptimizeAway(rav::clock::now_monotonic_high_resolution_ns());
     });
 }
 

@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- On Windows, the monotonic clock jumped back every ~922 s of uptime (10 MHz performance counter) because the conversion
+  to nanoseconds overflowed, which stepped the PTP clock and stalled RTP senders (#4).
+
+### Removed
+
+- `rav::query_performance_counter_ns()`. Use `rav::clock::now_monotonic_high_resolution_ns()` or
+  `rav::clock::ticks_to_ns()`.
+
 ## [v0.22.0]
 
 ### Added
